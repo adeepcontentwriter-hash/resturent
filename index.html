@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AGNI — Fine Dining</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root{
+    --bg:            #0a0908;
+    --bg-panel:      #131110;
+    --bg-panel-2:    #17130f;
+    --line:          rgba(201,162,75,0.16);
+    --gold:          #c9a24b;
+    --gold-soft:     #e3c988;
+    --ember:         #8a2a1f;
+    --ember-soft:    #b23f2d;
+    --cream:         #ece4d3;
+    --cream-dim:     #b6ac98;
+    --muted:         #756c5c;
+    --radius:        2px;
+    --ease:          cubic-bezier(.22,1,.36,1);
+  }
+
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html{ scroll-behavior:smooth; }
+  body{
+    background:var(--bg);
+    color:var(--cream);
+    font-family:'Sora', sans-serif;
+    font-weight:300;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{ background:var(--gold); color:#0a0908; }
+
+  .display{ font-family:'Fraunces', serif; }
+  .eyebrow{
+    font-size:0.72rem;
+    letter-spacing:0.32em;
+    text-transform:uppercase;
+    color:var(--gold);
+    font-weight:500;
+  }
+
+  a{ color:inherit; text-decoration:none; }
+  img{ max-width:100%; display:block; }
+
+  .wrap{ max-width:1240px; margin:0 auto; padding:0 40px; }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important; scroll-behavior:auto !important; }
+  }
+
+  /* focus visibility */
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible{
+    outline:1px solid var(--gold-soft);
+    outline-offset:3px;
+  }
+
+  /* ---------- NAV ---------- */
+  header.site-nav{
+    position:fixed; top:0; left:0; right:0; z-index:100;
+    padding:26px 0;
+    transition:padding .5s var(--ease), background .5s var(--ease), border-color .5s var(--ease);
+    border-bottom:1px solid transparent;
+  }
+  header.site-nav.scrolled{
+    padding:16px 0;
+    background:rgba(10,9,8,0.86);
+    backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line);
+  }
+  .nav-inner{ display:flex; align-items:center; justify-content:space-between; }
+  .nav-logo{
+    font-family:'Fraunces', serif;
+    font-style:italic;
+    font-weight:500;
+    font-size:1.5rem;
+    letter-spacing:0.02em;
+  }
+  .nav-logo span{ color:var(--gold); font-style:normal; }
+  .nav-links{ display:flex; align-items:center; gap:42px; }
+  .nav-links a{
+    font-size:0.78rem;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--cream-dim);
+    position:relative;
+    padding-bottom:4px;
+  }
+  .nav-links a::after{
+    content:''; position:absolute; left:0; bottom:0; width:0; height:1px;
+    background:var(--gold); transition:width .35s var(--ease);
+  }
+  .nav-links a:hover{ color:var(--cream); }
+  .nav-links a:hover::after{ width:100%; }
+
+  .btn{
+    display:inline-flex; align-items:center; gap:10px;
+    font-size:0.74rem; letter-spacing:0.16em; text-transform:uppercase;
+    padding:15px 30px;
+    border:1px solid var(--gold);
+    color:var(--cream);
+    background:transparent;
+    cursor:pointer;
+    transition:background .4s var(--ease), color .4s var(--ease), transform .3s var(--ease), box-shadow .4s var(--ease);
+    font-family:'Sora', sans-serif;
+    white-space:nowrap;
+  }
+  .btn:hover{
+    background:var(--gold);
+    color:#100c07;
+    box-shadow:0 8px 30px -8px rgba(201,162,75,0.55);
+    transform:translateY(-1px);
+  }
+  .btn-solid{ background:var(--gold); color:#100c07; }
+  .btn-solid:hover{ background:var(--gold-soft); }
+
+  .nav-cta{ padding:12px 24px; font-size:0.7rem; }
+
+  /* ---------- HERO ---------- */
+  .hero{
+    position:relative;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    overflow:hidden;
+    isolation:isolate;
+  }
+  #hero-canvas{
+    position:absolute; inset:0; z-index:0;
+    opacity:0;
+    transition:opacity 1.6s var(--ease);
+  }
+  #hero-canvas.ready{ opacity:1; }
+
+  .hero::before{
+    content:'';
+    position:absolute; inset:0;
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 20%, rgba(138,42,31,0.16), transparent 60%),
+      linear-gradient(180deg, rgba(10,9,8,0.15) 0%, rgba(10,9,8,0.55) 72%, var(--bg) 100%);
+    z-index:1;
+    pointer-events:none;
+  }
+
+  .hero-content{
+    position:relative; z-index:2;
+    width:100%;
+    padding:160px 40px 100px;
+    max-width:1240px;
+    margin:0 auto;
+  }
+  .hero-eyebrow{
+    display:flex; align-items:center; gap:16px;
+    margin-bottom:28px;
+  }
+  .hero-eyebrow .rule{ width:48px; height:1px; background:var(--gold); }
+
+  .hero-title{
+    font-size:clamp(4.2rem, 11vw, 9.5rem);
+    line-height:0.86;
+    font-weight:500;
+    letter-spacing:-0.01em;
+    max-width:14ch;
+    text-shadow:0 8px 60px rgba(0,0,0,0.6);
+  }
+  .hero-title em{
+    font-style:italic;
+    font-weight:400;
+    background:linear-gradient(100deg, var(--gold-soft) 10%, var(--gold) 45%, var(--ember-soft) 90%);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+  }
+
+  .hero-sub{
+    margin-top:32px;
+    max-width:34ch;
+    font-size:1.05rem;
+    line-height:1.7;
+    color:var(--cream-dim);
+    font-weight:300;
+  }
+
+  .hero-actions{ margin-top:48px; display:flex; gap:20px; flex-wrap:wrap; }
+
+  .hero-meta{
+    position:absolute; right:40px; bottom:56px; z-index:3;
+    display:flex; flex-direction:column; align-items:flex-end; gap:8px;
+    text-align:right;
+  }
+  .hero-meta .num{ font-family:'Fraunces', serif; font-style:italic; font-size:1.1rem; color:var(--gold-soft); }
+  .hero-meta .lbl{ font-size:0.68rem; letter-spacing:0.2em; color:var(--muted); text-transform:uppercase; }
+
+  .scroll-cue{
+    position:absolute; left:40px; bottom:48px; z-index:3;
+    display:flex; align-items:center; gap:14px;
+    font-size:0.68rem; letter-spacing:0.2em; text-transform:uppercase; color:var(--muted);
+  }
+  .scroll-cue .line{
+    width:1px; height:52px; background:linear-gradient(var(--gold), transparent);
+    position:relative; overflow:hidden;
+  }
+  .scroll-cue .line::after{
+    content:''; position:absolute; left:0; top:-100%; width:100%; height:100%;
+    background:var(--gold-soft);
+    animation:cue-drop 2.2s ease-in-out infinite;
+  }
+  @keyframes cue-drop{
+    0%{ top:-100%; } 60%{ top:100%; } 100%{ top:100%; }
+  }
+
+  /* ---------- reveal ---------- */
+  .reveal{ opacity:0; transform:translateY(36px); transition:opacity 1s var(--ease), transform 1s var(--ease); }
+  .reveal.in{ opacity:1; transform:translateY(0); }
+
+  /* ---------- SECTION generic ---------- */
+  section{ position:relative; padding:150px 0; }
+  .section-head{ display:flex; justify-content:space-between; align-items:flex-end; gap:40px; margin-bottom:80px; flex-wrap:wrap; }
+  .section-title{
+    font-size:clamp(2.4rem, 4.4vw, 3.6rem);
+    font-weight:500;
+    line-height:1.05;
+    max-width:12ch;
+  }
+  .section-title em{ font-style:italic; color:var(--gold); font-weight:400; }
+  .section-desc{ max-width:34ch; color:var(--cream-dim); font-size:0.98rem; line-height:1.7; }
+
+  hr.divider{ border:none; height:1px; background:var(--line); margin:0; }
+
+  /* ---------- PHILOSOPHY ---------- */
+  .philosophy{ background:var(--bg-panel); }
+  .phi-grid{ display:grid; grid-template-columns:0.9fr 1.1fr; gap:100px; align-items:center; }
+  .phi-visual{
+    position:relative; aspect-ratio:4/5; overflow:hidden;
+    border:1px solid var(--line);
+  }
+  .phi-visual .frame-corner{
+    position:absolute; width:26px; height:26px; border:1px solid var(--gold); z-index:2;
+  }
+  .phi-visual .fc-tl{ top:14px; left:14px; border-right:none; border-bottom:none; }
+  .phi-visual .fc-br{ bottom:14px; right:14px; border-left:none; border-top:none; }
+  .phi-visual .plate-glow{
+    position:absolute; inset:0;
+    background:
+      radial-gradient(circle at 50% 42%, rgba(201,162,75,0.22), transparent 55%),
+      conic-gradient(from 210deg at 50% 45%, #1b1712, #241c14, #120f0c, #1b1712);
+  }
+  .phi-visual .ring{
+    position:absolute; left:50%; top:44%; width:62%; aspect-ratio:1;
+    transform:translate(-50%,-50%) rotateX(58deg);
+    border-radius:50%;
+    border:2px solid var(--gold);
+    box-shadow:0 0 60px rgba(201,162,75,0.35), inset 0 0 40px rgba(201,162,75,0.15);
+  }
+  .phi-visual .ring::after{
+    content:''; position:absolute; inset:14%;
+    border-radius:50%;
+    border:1px solid rgba(201,162,75,0.5);
+  }
+
+  .phi-quote{
+    font-family:'Fraunces', serif;
+    font-style:italic;
+    font-weight:400;
+    font-size:clamp(1.6rem, 2.6vw, 2.3rem);
+    line-height:1.5;
+    color:var(--cream);
+  }
+  .phi-quote .mark{ color:var(--gold); font-style:normal; }
+  .phi-body{ margin-top:34px; color:var(--cream-dim); font-size:1rem; line-height:1.85; max-width:52ch; }
+  .phi-sign{ margin-top:42px; display:flex; align-items:center; gap:18px; }
+  .phi-sign .name{ font-family:'Fraunces', serif; font-style:italic; font-size:1.1rem; color:var(--gold-soft); }
+  .phi-sign .role{ font-size:0.72rem; letter-spacing:0.16em; text-transform:uppercase; color:var(--muted); }
+
+  /* ---------- MENU (3D tilt cards) ---------- */
+  .menu-grid{
+    display:grid; grid-template-columns:repeat(3, 1fr); gap:2px;
+    background:var(--line);
+    border:1px solid var(--line);
+    perspective:1400px;
+  }
+  .dish-card{
+    position:relative; background:var(--bg-panel-2);
+    padding:44px 34px 34px;
+    min-height:340px;
+    transform-style:preserve-3d;
+    transition:transform .12s ease-out, background .5s var(--ease);
+    will-change:transform;
+  }
+  .dish-card:hover{ background:#1c1712; }
+  .dish-card::before{
+    content:'';
+    position:absolute; inset:0;
+    background:radial-gradient(circle at 50% 0%, rgba(201,162,75,0.10), transparent 60%);
+    opacity:0; transition:opacity .5s var(--ease);
+    pointer-events:none;
+  }
+  .dish-card:hover::before{ opacity:1; }
+  .dish-num{ font-size:0.7rem; letter-spacing:0.2em; color:var(--muted); }
+  .dish-name{
+    font-family:'Fraunces', serif; font-size:1.5rem; font-weight:500;
+    margin-top:22px; margin-bottom:14px; letter-spacing:-0.01em;
+    transform:translateZ(30px);
+  }
+  .dish-desc{ font-size:0.88rem; color:var(--cream-dim); line-height:1.7; max-width:30ch; }
+  .dish-foot{ margin-top:28px; display:flex; align-items:center; justify-content:space-between; }
+  .dish-price{ font-family:'Fraunces', serif; font-style:italic; color:var(--gold-soft); font-size:1.05rem; }
+  .dish-tag{ font-size:0.65rem; letter-spacing:0.14em; text-transform:uppercase; color:var(--muted); border:1px solid var(--line); padding:5px 10px; }
+
+  .menu-cta{ margin-top:56px; display:flex; justify-content:center; }
+
+  /* ---------- GALLERY ---------- */
+  .gallery{ background:var(--bg-panel); }
+  .gallery-grid{
+    display:grid;
+    grid-template-columns:repeat(6, 1fr);
+    grid-template-rows:repeat(2, 220px);
+    gap:14px;
+  }
+  .g-item{
+    position:relative; overflow:hidden;
+    background:linear-gradient(150deg,#1b1712,#100d0a);
+    border:1px solid var(--line);
+  }
+  .g-item::after{
+    content:attr(data-label);
+    position:absolute; left:18px; bottom:16px;
+    font-size:0.68rem; letter-spacing:0.16em; text-transform:uppercase; color:var(--gold-soft);
+    opacity:0; transform:translateY(8px);
+    transition:opacity .4s var(--ease), transform .4s var(--ease);
+  }
+  .g-item::before{
+    content:'';
+    position:absolute; inset:0;
+    background:
+      radial-gradient(ellipse at 30% 20%, rgba(201,162,75,0.16), transparent 55%),
+      radial-gradient(ellipse at 80% 90%, rgba(138,42,31,0.24), transparent 60%);
+    transform:scale(1.1);
+    transition:transform .8s var(--ease);
+  }
+  .g-item:hover::before{ transform:scale(1.25); }
+  .g-item:hover::after{ opacity:1; transform:translateY(0); }
+  .g1{ grid-column:span 3; grid-row:span 2; }
+  .g2{ grid-column:span 2; grid-row:span 1; }
+  .g3{ grid-column:span 1; grid-row:span 1; }
+  .g4{ grid-column:span 1; grid-row:span 1; }
+  .g5{ grid-column:span 2; grid-row:span 1; }
+
+  /* ---------- BOOKING ---------- */
+  .booking{ position:relative; overflow:hidden; }
+  .booking::before{
+    content:'';
+    position:absolute; inset:0;
+    background:radial-gradient(ellipse 60% 50% at 85% 20%, rgba(138,42,31,0.18), transparent 60%);
+    pointer-events:none;
+  }
+  .booking-grid{ display:grid; grid-template-columns:0.85fr 1.15fr; gap:100px; }
+  .booking-info .section-title{ max-width:11ch; }
+  .booking-list{ margin-top:44px; display:flex; flex-direction:column; gap:26px; }
+  .booking-list li{ list-style:none; display:flex; gap:18px; align-items:flex-start; }
+  .booking-list .b-ico{
+    width:34px; height:34px; flex:none; border:1px solid var(--gold); border-radius:50%;
+    display:flex; align-items:center; justify-content:center; color:var(--gold); font-family:'Fraunces',serif; font-style:italic; font-size:0.9rem;
+  }
+  .booking-list .b-t{ font-size:0.95rem; color:var(--cream); }
+  .booking-list .b-d{ font-size:0.82rem; color:var(--muted); margin-top:3px; }
+
+  form.book-form{
+    background:var(--bg-panel-2);
+    border:1px solid var(--line);
+    padding:52px;
+    position:relative;
+  }
+  .form-row{ display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+  .field{ margin-bottom:24px; position:relative; }
+  .field label{
+    display:block; font-size:0.68rem; letter-spacing:0.16em; text-transform:uppercase;
+    color:var(--muted); margin-bottom:10px;
+  }
+  .field input, .field select, .field textarea{
+    width:100%;
+    background:transparent;
+    border:none;
+    border-bottom:1px solid var(--line);
+    padding:10px 2px 12px;
+    color:var(--cream);
+    font-family:'Sora', sans-serif;
+    font-size:0.96rem;
+    transition:border-color .35s var(--ease);
+  }
+  .field select option{ background:#1a1611; color:var(--cream); }
+  .field input:focus, .field select:focus, .field textarea:focus{
+    border-color:var(--gold);
+  }
+  .field textarea{ resize:none; min-height:70px; }
+  .field.invalid input, .field.invalid select{ border-color:var(--ember-soft); }
+  .field .err{ font-size:0.72rem; color:var(--ember-soft); margin-top:6px; display:none; }
+  .field.invalid .err{ display:block; }
+
+  .book-submit{ width:100%; justify-content:center; margin-top:12px; }
+  .book-note{ margin-top:18px; font-size:0.75rem; color:var(--muted); text-align:center; }
+
+  .book-success{
+    position:absolute; inset:0; background:var(--bg-panel-2);
+    display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+    padding:52px; opacity:0; transition:opacity .6s var(--ease);
+  }
+  .book-success.show{ display:flex; opacity:1; }
+  .book-success .ring-mini{
+    width:64px; height:64px; border:1px solid var(--gold); border-radius:50%;
+    display:flex; align-items:center; justify-content:center; margin-bottom:26px;
+    font-family:'Fraunces', serif; font-style:italic; color:var(--gold-soft); font-size:1.6rem;
+  }
+  .book-success h3{ font-family:'Fraunces', serif; font-weight:500; font-size:1.6rem; margin-bottom:10px; }
+  .book-success p{ color:var(--cream-dim); font-size:0.9rem; max-width:32ch; line-height:1.7; }
+
+  /* ---------- TESTIMONIALS ---------- */
+  .testimonials{ background:var(--bg-panel); text-align:center; }
+  .t-quote{
+    font-family:'Fraunces', serif; font-style:italic; font-weight:400;
+    font-size:clamp(1.5rem, 3vw, 2.2rem); line-height:1.55; max-width:22ch; margin:0 auto;
+    transition:opacity .5s var(--ease), transform .5s var(--ease);
+  }
+  .t-name{ margin-top:34px; font-size:0.78rem; letter-spacing:0.14em; text-transform:uppercase; color:var(--gold); }
+  .t-role{ font-size:0.76rem; color:var(--muted); margin-top:4px; }
+  .t-dots{ display:flex; gap:10px; justify-content:center; margin-top:44px; }
+  .t-dots button{
+    width:7px; height:7px; border-radius:50%; border:1px solid var(--gold); background:transparent; cursor:pointer; padding:0;
+    transition:background .3s var(--ease), transform .3s var(--ease);
+  }
+  .t-dots button.active{ background:var(--gold); transform:scale(1.3); }
+
+  /* ---------- FOOTER ---------- */
+  footer{ padding:100px 0 40px; border-top:1px solid var(--line); }
+  .foot-grid{ display:grid; grid-template-columns:1.3fr 0.8fr 0.8fr 1fr; gap:60px; }
+  .foot-logo{ font-family:'Fraunces', serif; font-style:italic; font-size:1.9rem; }
+  .foot-logo span{ color:var(--gold); font-style:normal; }
+  .foot-tag{ margin-top:18px; color:var(--muted); font-size:0.88rem; max-width:30ch; line-height:1.7; }
+  .foot-col h4{ font-size:0.7rem; letter-spacing:0.16em; text-transform:uppercase; color:var(--gold); margin-bottom:22px; }
+  .foot-col a, .foot-col p{ display:block; font-size:0.88rem; color:var(--cream-dim); margin-bottom:12px; }
+  .foot-col a:hover{ color:var(--gold-soft); }
+  .foot-bottom{ margin-top:90px; padding-top:26px; border-top:1px solid var(--line); display:flex; justify-content:space-between; color:var(--muted); font-size:0.75rem; flex-wrap:wrap; gap:12px; }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 980px){
+    .wrap{ padding:0 24px; }
+    .nav-links{ display:none; }
+    .phi-grid, .booking-grid{ grid-template-columns:1fr; gap:56px; }
+    .menu-grid{ grid-template-columns:repeat(2,1fr); }
+    .gallery-grid{ grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,160px); }
+    .g1{ grid-column:span 3; grid-row:span 1; }
+    .g2,.g5{ grid-column:span 2; }
+    .foot-grid{ grid-template-columns:1fr 1fr; }
+    section{ padding:100px 0; }
+    form.book-form{ padding:32px; }
+    .form-row{ grid-template-columns:1fr; }
+  }
+  @media (max-width: 560px){
+    .menu-grid{ grid-template-columns:1fr; }
+    .foot-grid{ grid-template-columns:1fr; gap:36px; }
+    .hero-meta{ display:none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="site-nav" id="siteNav">
+  <div class="wrap nav-inner">
+    <a href="#top" class="nav-logo">AGNI<span>.</span></a>
+    <nav class="nav-links">
+      <a href="#philosophy">Philosophy</a>
+      <a href="#menu">Menu</a>
+      <a href="#gallery">Ambience</a>
+      <a href="#booking">Booking</a>
+      <a href="#testimonials">Guests</a>
+    </nav>
+    <a href="#booking" class="btn nav-cta">Reserve Table</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero">
+    <canvas id="hero-canvas"></canvas>
+    <div class="hero-content">
+      <div class="hero-eyebrow"><span class="rule"></span><span class="eyebrow">Fine Dining · Lucknow</span></div>
+      <h1 class="hero-title">Fire, <em>refined</em><br>to a whisper.</h1>
+      <p class="hero-sub">Ember-slow cooking, hand-thrown clay, and a table set for the few — AGNI is an evening built around a single flame, not a menu.</p>
+      <div class="hero-actions">
+        <a href="#booking" class="btn btn-solid">Reserve a Table</a>
+        <a href="#menu" class="btn">View the Menu</a>
+      </div>
+    </div>
+    <div class="scroll-cue"><span class="line"></span><span>Scroll</span></div>
+    <div class="hero-meta">
+      <span class="num">Est. 2016</span>
+      <span class="lbl">By Invitation & Reservation</span>
+    </div>
+  </section>
+
+  <!-- PHILOSOPHY -->
+  <section class="philosophy" id="philosophy">
+    <div class="wrap phi-grid">
+      <div class="phi-visual reveal">
+        <div class="frame-corner fc-tl"></div>
+        <div class="frame-corner fc-br"></div>
+        <div class="plate-glow"></div>
+        <div class="ring"></div>
+      </div>
+      <div class="reveal">
+        <span class="eyebrow">Our Philosophy</span>
+        <p class="phi-quote" style="margin-top:26px;"><span class="mark">“</span>We don't season a dish. We let the fire finish the sentence the ingredient started.<span class="mark">”</span></p>
+        <p class="phi-body">Every plate at AGNI passes through open flame before it reaches porcelain — a discipline borrowed from old Awadhi kitchens and slowed down for a modern table. No shortcuts, no plating tricks. Just heat, patience, and produce sourced the same morning it's served.</p>
+        <div class="phi-sign">
+          <span class="name">Chef Rohan Kapoor</span>
+          <span class="role">Executive Chef &amp; Founder</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MENU -->
+  <section id="menu">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div>
+          <span class="eyebrow">Signature Dishes</span>
+          <h2 class="section-title" style="margin-top:18px;">A menu written <em>by fire.</em></h2>
+        </div>
+        <p class="section-desc">Six dishes, each finished on open ember. Hover to tilt the plate — the way it arrives at your table.</p>
+      </div>
+    </div>
+    <div class="wrap">
+      <div class="menu-grid reveal" id="menuGrid">
+        <div class="dish-card"><span class="dish-num">01</span><h3 class="dish-name">Tandoor Galouti</h3><p class="dish-desc">Slow-smoked mutton, ember-charred betel leaf, saffron reduction.</p><div class="dish-foot"><span class="dish-price">₹ 1,450</span><span class="dish-tag">Chef's Pick</span></div></div>
+        <div class="dish-card"><span class="dish-num">02</span><h3 class="dish-name">Clay Pot Yakhni</h3><p class="dish-desc">Sealed-clay lamb broth, whole spice, forty-minute open flame.</p><div class="dish-foot"><span class="dish-price">₹ 1,650</span><span class="dish-tag">Signature</span></div></div>
+        <div class="dish-card"><span class="dish-num">03</span><h3 class="dish-name">Charcoal Paneer Ember</h3><p class="dish-desc">Smoked cottage cheese, charred chili oil, roasted makhani.</p><div class="dish-foot"><span class="dish-price">₹ 1,100</span><span class="dish-tag">Vegetarian</span></div></div>
+        <div class="dish-card"><span class="dish-num">04</span><h3 class="dish-name">Awadhi Fire Biryani</h3><p class="dish-desc">Dum-sealed rice, ember-roasted marrow, saffron smoke.</p><div class="dish-foot"><span class="dish-price">₹ 1,850</span><span class="dish-tag">Signature</span></div></div>
+        <div class="dish-card"><span class="dish-num">05</span><h3 class="dish-name">Ash-Roasted Baingan</h3><p class="dish-desc">Whole eggplant buried in embers, mustard, roasted garlic.</p><div class="dish-foot"><span class="dish-price">₹ 950</span><span class="dish-tag">Vegetarian</span></div></div>
+        <div class="dish-card"><span class="dish-num">06</span><h3 class="dish-name">Ember Kulfi Falsa</h3><p class="dish-desc">Charcoal-smoked kulfi, falsa reduction, toasted rose.</p><div class="dish-foot"><span class="dish-price">₹ 650</span><span class="dish-tag">Dessert</span></div></div>
+      </div>
+      <div class="menu-cta reveal"><a href="#booking" class="btn">Reserve to Taste the Full Menu</a></div>
+    </div>
+  </section>
+
+  <!-- GALLERY -->
+  <section class="gallery" id="gallery">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div>
+          <span class="eyebrow">The Room</span>
+          <h2 class="section-title" style="margin-top:18px;">Set for a quiet <em>evening.</em></h2>
+        </div>
+        <p class="section-desc">Low light, hand-glazed clay, and eighteen tables — never more.</p>
+      </div>
+      <div class="gallery-grid reveal">
+        <div class="g-item g1" data-label="The Main Room"></div>
+        <div class="g-item g2" data-label="Open Ember Kitchen"></div>
+        <div class="g-item g3" data-label="Private Alcove"></div>
+        <div class="g-item g4" data-label="Cellar"></div>
+        <div class="g-item g5" data-label="Courtyard Table"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BOOKING -->
+  <section class="booking" id="booking">
+    <div class="wrap booking-grid">
+      <div class="booking-info reveal">
+        <span class="eyebrow">Reservations</span>
+        <h2 class="section-title" style="margin-top:18px;">Hold your <em>table.</em></h2>
+        <p class="section-desc" style="margin-top:20px;">Eighteen tables, two seatings a night. We recommend booking five to seven days ahead for weekends.</p>
+        <ul class="booking-list">
+          <li><span class="b-ico">1</span><div><div class="b-t">Two Seatings</div><div class="b-d">7:00 PM &amp; 9:30 PM, Tuesday–Sunday</div></div></li>
+          <li><span class="b-ico">2</span><div><div class="b-t">Confirmed by Call</div><div class="b-d">Our host will confirm within 2 hours</div></div></li>
+          <li><span class="b-ico">3</span><div><div class="b-t">Smart Casual</div><div class="b-d">A quiet dress code, kept simple</div></div></li>
+        </ul>
+      </div>
+      <div class="reveal">
+        <form class="book-form" id="bookForm" novalidate>
+          <div class="form-row">
+            <div class="field" id="f-name"><label for="i-name">Full Name</label><input id="i-name" type="text" placeholder="Your name" required><span class="err">Naam likhna zaroori hai</span></div>
+            <div class="field" id="f-phone"><label for="i-phone">Phone Number</label><input id="i-phone" type="tel" placeholder="98xxxxxxxx" required><span class="err">Sahi phone number daalein</span></div>
+          </div>
+          <div class="form-row">
+            <div class="field" id="f-date"><label for="i-date">Date</label><input id="i-date" type="date" required><span class="err">Date select karein</span></div>
+            <div class="field" id="f-time"><label for="i-time">Time</label>
+              <select id="i-time" required>
+                <option value="">Select seating</option>
+                <option>7:00 PM</option>
+                <option>7:30 PM</option>
+                <option>9:30 PM</option>
+                <option>10:00 PM</option>
+              </select>
+              <span class="err">Time select karein</span>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field" id="f-guests"><label for="i-guests">Guests</label>
+              <select id="i-guests" required>
+                <option value="">Number of guests</option>
+                <option>2 Guests</option><option>3 Guests</option><option>4 Guests</option><option>5–6 Guests</option><option>7+ Guests</option>
+              </select>
+              <span class="err">Guests select karein</span>
+            </div>
+            <div class="field" id="f-occ"><label for="i-occ">Occasion (Optional)</label>
+              <select id="i-occ">
+                <option value="">None</option>
+                <option>Anniversary</option><option>Birthday</option><option>Business</option><option>Proposal</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="i-note">Special Request (Optional)</label>
+            <textarea id="i-note" placeholder="Allergies, seating preference…"></textarea>
+          </div>
+          <button type="submit" class="btn btn-solid book-submit">Confirm Reservation</button>
+          <p class="book-note">No payment required now — our host confirms by phone.</p>
+
+          <div class="book-success" id="bookSuccess">
+            <div class="ring-mini">✓</div>
+            <h3>Table Requested</h3>
+            <p id="successText">Shukriya — aapki request mil gayi hai. Hamari team jaldi hi call karke confirm karegi.</p>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- TESTIMONIALS -->
+  <section class="testimonials" id="testimonials">
+    <div class="wrap">
+      <p class="t-quote" id="tQuote">“AGNI doesn't serve dinner. It stages an entire evening around one open flame — and somehow, every course earns it.”</p>
+      <div class="t-name" id="tName">Meera Sabharwal</div>
+      <div class="t-role" id="tRole">Food Critic, The Lucknow Post</div>
+      <div class="t-dots" id="tDots"></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a href="#top" class="foot-logo">AGNI<span>.</span></a>
+        <p class="foot-tag">An eighteen-table fine-dining room built around open-flame cooking, in the heart of Lucknow.</p>
+      </div>
+      <div class="foot-col">
+        <h4>Visit</h4>
+        <p>Hazratganj, Lucknow</p>
+        <p>Uttar Pradesh, India</p>
+        <a href="tel:+910000000000">+91 00000 00000</a>
+      </div>
+      <div class="foot-col">
+        <h4>Hours</h4>
+        <p>Tue–Sun · 7 PM – 11:30 PM</p>
+        <p>Closed Mondays</p>
+      </div>
+      <div class="foot-col">
+        <h4>Follow</h4>
+        <a href="#">Instagram</a>
+        <a href="#">Facebook</a>
+        <a href="#">Zomato</a>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 AGNI Fine Dining. All rights reserved.</span>
+      <span>Designed with fire &amp; restraint.</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* ---------------- NAV scroll state ---------------- */
+const nav = document.getElementById('siteNav');
+window.addEventListener('scroll', () => {
+  nav.classList.toggle('scrolled', window.scrollY > 40);
+}, { passive:true });
+
+/* ---------------- scroll reveal ---------------- */
+const io = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+}, { threshold:0.15 });
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+/* ---------------- tilt on menu cards ---------------- */
+document.querySelectorAll('.dish-card').forEach(card => {
+  card.addEventListener('mousemove', (e) => {
+    const r = card.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    card.style.transform = `rotateY(${x*12}deg) rotateX(${-y*12}deg) translateZ(6px)`;
+  });
+  card.addEventListener('mouseleave', () => { card.style.transform = 'rotateY(0) rotateX(0) translateZ(0)'; });
+});
+
+/* ---------------- booking form ---------------- */
+const form = document.getElementById('bookForm');
+const success = document.getElementById('bookSuccess');
+const fields = ['name','phone','date','time','guests'];
+
+function validate(){
+  let ok = true;
+  fields.forEach(id => {
+    const wrap = document.getElementById('f-'+id);
+    const input = document.getElementById('i-'+id);
+    const val = input.value.trim();
+    let bad = val === '';
+    if(id === 'phone' && val !== ''){ bad = !/^[0-9+\-\s]{7,15}$/.test(val); }
+    wrap.classList.toggle('invalid', bad);
+    if(bad) ok = false;
+  });
+  return ok;
+}
+
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if(!validate()) return;
+  const name = document.getElementById('i-name').value.trim().split(' ')[0];
+  document.getElementById('successText').textContent =
+    `Shukriya ${name} — aapki table request mil gayi hai. Hamari team jaldi hi call karke confirm karegi.`;
+  success.classList.add('show');
+});
+
+fields.forEach(id => {
+  document.getElementById('i-'+id).addEventListener('input', () => {
+    document.getElementById('f-'+id).classList.remove('invalid');
+  });
+});
+
+/* ---------------- testimonials carousel ---------------- */
+const testimonials = [
+  { q:"“AGNI doesn't serve dinner. It stages an entire evening around one open flame — and somehow, every course earns it.”", n:"Meera Sabharwal", r:"Food Critic, The Lucknow Post" },
+  { q:"“The Galouti alone is worth the drive across the city. Everything else is a very elegant bonus.”", n:"Arjun Verma", r:"Regular Guest" },
+  { q:"“Quiet, unhurried, and precise — the kind of restaurant that doesn't need to raise its voice.”", n:"Kabir Sen", r:"Travel & Food Writer" }
+];
+let tIdx = 0;
+const tQuote = document.getElementById('tQuote');
+const tName = document.getElementById('tName');
+const tRole = document.getElementById('tRole');
+const tDots = document.getElementById('tDots');
+testimonials.forEach((_, i) => {
+  const b = document.createElement('button');
+  if(i===0) b.classList.add('active');
+  b.addEventListener('click', () => showT(i));
+  tDots.appendChild(b);
+});
+function showT(i){
+  tIdx = i;
+  tQuote.style.opacity = 0; tQuote.style.transform = 'translateY(10px)';
+  setTimeout(() => {
+    tQuote.textContent = testimonials[i].q;
+    tName.textContent = testimonials[i].n;
+    tRole.textContent = testimonials[i].r;
+    tQuote.style.opacity = 1; tQuote.style.transform = 'translateY(0)';
+    [...tDots.children].forEach((d,di) => d.classList.toggle('active', di===i));
+  }, 260);
+}
+setInterval(() => showT((tIdx+1) % testimonials.length), 6000);
+
+/* ---------------- 3D HERO SCENE (Three.js) ---------------- */
+(function(){
+  const canvas = document.getElementById('hero-canvas');
+  const hero = document.querySelector('.hero');
+  let W = hero.clientWidth, H = hero.clientHeight;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38, W/H, 0.1, 100);
+  camera.position.set(0, 1.1, 9.5);
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(W, H);
+  renderer.setClearColor(0x000000, 0);
+
+  // lights
+  scene.add(new THREE.AmbientLight(0x352a1c, 1.1));
+  const key = new THREE.PointLight(0xffcf8a, 3.2, 30, 2);
+  key.position.set(4, 5, 6);
+  scene.add(key);
+  const rim = new THREE.PointLight(0xb23f2d, 2.4, 30, 2);
+  rim.position.set(-5, -2, -4);
+  scene.add(rim);
+  const fill = new THREE.PointLight(0xc9a24b, 1.4, 30, 2);
+  fill.position.set(-3, 3, 5);
+  scene.add(fill);
+
+  const goldMat = new THREE.MeshStandardMaterial({ color:0xc9a24b, metalness:0.92, roughness:0.28, emissive:0x2a1c08, emissiveIntensity:0.4 });
+  const darkMat = new THREE.MeshStandardMaterial({ color:0x171310, metalness:0.6, roughness:0.35 });
+  const emberMat = new THREE.MeshStandardMaterial({ color:0xb23f2d, metalness:0.4, roughness:0.4, emissive:0x5c1a12, emissiveIntensity:0.7 });
+
+  const group = new THREE.Group();
+  scene.add(group);
+
+  // plate rim (torus)
+  const rimGeo = new THREE.TorusGeometry(2.6, 0.09, 32, 120);
+  const rimMesh = new THREE.Mesh(rimGeo, goldMat);
+  rimMesh.rotation.x = Math.PI/2.15;
+  group.add(rimMesh);
+
+  // inner disc
+  const discGeo = new THREE.CircleGeometry(2.48, 96);
+  const discMesh = new THREE.Mesh(discGeo, darkMat);
+  discMesh.rotation.x = -Math.PI/2 + (Math.PI/2 - (Math.PI/2.15));
+  discMesh.rotation.x = Math.PI/2.15 - Math.PI/2 + Math.PI/2;
+  discMesh.rotation.x = Math.PI/2.15;
+  discMesh.position.y = -0.02;
+  group.add(discMesh);
+
+  // dome / cloche (top half sphere)
+  const domeGeo = new THREE.SphereGeometry(1.55, 48, 32, 0, Math.PI*2, 0, Math.PI/2);
+  const domeMesh = new THREE.Mesh(domeGeo, goldMat);
+  domeMesh.position.y = 0.35;
+  domeMesh.rotation.x = Math.PI/2.15 - Math.PI/2;
+  group.add(domeMesh);
+
+  // small knob on top of dome
+  const knobGeo = new THREE.SphereGeometry(0.14, 24, 24);
+  const knobMesh = new THREE.Mesh(knobGeo, goldMat);
+  knobMesh.position.set(0, 1.75, 0.55);
+  group.add(knobMesh);
+
+  group.rotation.x = 0.15;
+  group.position.set(1.6, -0.6, 0);
+
+  // floating ember particles
+  const particleCount = 140;
+  const pGeo = new THREE.BufferGeometry();
+  const positions = new Float32Array(particleCount*3);
+  const speeds = new Float32Array(particleCount);
+  for(let i=0;i<particleCount;i++){
+    positions[i*3]   = (Math.random()-0.5)*10 + 1.6;
+    positions[i*3+1] = (Math.random()-0.5)*7;
+    positions[i*3+2] = (Math.random()-0.5)*6 - 1;
+    speeds[i] = 0.15 + Math.random()*0.35;
+  }
+  pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const pMat = new THREE.PointsMaterial({ color:0xd98a4f, size:0.045, transparent:true, opacity:0.75, blending:THREE.AdditiveBlending, depthWrite:false });
+  const particles = new THREE.Points(pGeo, pMat);
+  scene.add(particles);
+
+  let mouseX = 0, mouseY = 0, targetX = 0, targetY = 0;
+  window.addEventListener('mousemove', (e) => {
+    mouseX = (e.clientX / window.innerWidth) - 0.5;
+    mouseY = (e.clientY / window.innerHeight) - 0.5;
+  }, { passive:true });
+
+  function onResize(){
+    W = hero.clientWidth; H = hero.clientHeight;
+    camera.aspect = W/H; camera.updateProjectionMatrix();
+    renderer.setSize(W, H);
+  }
+  window.addEventListener('resize', onResize);
+
+  const clock = new THREE.Clock();
+  function animate(){
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+
+    targetX += (mouseX - targetX) * 0.04;
+    targetY += (mouseY - targetY) * 0.04;
+
+    group.rotation.y = t * 0.22 + targetX * 0.6;
+    group.rotation.z = targetY * 0.12;
+    group.position.y = -0.6 + Math.sin(t*0.6)*0.08;
+
+    camera.position.x = targetX * 1.2;
+    camera.position.y = 1.1 - targetY * 0.6;
+    camera.lookAt(1.2, -0.2, 0);
+
+    const pos = particles.geometry.attributes.position.array;
+    for(let i=0;i<particleCount;i++){
+      pos[i*3+1] += speeds[i]*0.01;
+      if(pos[i*3+1] > 3.5) pos[i*3+1] = -3.5;
+    }
+    particles.geometry.attributes.position.needsUpdate = true;
+
+    renderer.render(scene, camera);
+  }
+  animate();
+  requestAnimationFrame(() => canvas.classList.add('ready'));
+})();
+</script>
+</body>
+</html>
